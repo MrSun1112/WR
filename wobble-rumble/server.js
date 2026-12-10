@@ -21,6 +21,19 @@ const server = http.createServer((req, res) => {
   if (url === '/' || url === '/index.html') {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });
     res.end(page);
+  } else if (url === '/modlogin' && req.method === 'POST') {
+    // checks a mod key typed into the game's Settings (a few tries a minute per player)
+    const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+    const now = Date.now();
+    let t = tries.get(ip);
+    if (!t || now > t.reset) { t = { n: 0, reset: now + 60000 }; tries.set(ip, t); }
+    if (++t.n > 6) { res.writeHead(429, { 'content-type': 'application/json' }); res.end('{"ok":false,"wait":true}'); return; }
+    let body = '';
+    req.on('data', (c) => { body += c; if (body.length > 1000) req.destroy(); });
+    req.on('end', () => {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ ok: keyMatches(body) }));
+    });
   } else if (url === '/health') {
     res.writeHead(200, { 'content-type': 'text/plain' });
     res.end('ok');
@@ -32,6 +45,8 @@ const server = http.createServer((req, res) => {
 
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: MAX_MSG });
 const rooms = new Map();      // room name -> Set of sockets
+const tries = new Map();      // ip -> mod login attempts this minute
+setInterval(() => { const now = Date.now(); for (const [k, t] of tries) if (now > t.reset) tries.delete(k); }, 60000);
 let counter = 0;
 
 function send(ws, obj) {
