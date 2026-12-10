@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: wobble-rumble
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: MOD_KEY
+        sync: false
