@@ -249,6 +249,8 @@ button{font:inherit;cursor:pointer}
   <div class="set"><span>Volume <b id="volVal">80%</b></span><input id="vol" type="range" min="0" max="100" value="80" aria-label="Volume"></div>
   <div class="set"><span>Chat</span><div class="seg" id="chatSeg"><button data-c="1">On</button><button data-c="0">Off</button></div>
     <small>Chat works in Multiplayer rooms. Press Enter to type.</small></div>
+  <div class="set" id="modLoginSet" hidden><span>Mod login</span><form id="modLoginForm" style="display:flex;gap:6px"><input id="modKeyIn" type="password" maxlength="200" placeholder="Mod key" autocomplete="off" style="flex:1;min-width:0;font:700 14px Nunito,sans-serif;padding:6px 8px;border:2px solid var(--ink);border-radius:10px"><button class="btn" style="padding:6px 12px;font-size:15px">Go</button></form>
+    <small id="modLoginMsg">Type your mod key to get your mod powers on this computer.</small></div>
 </div>
 <div id="chatLog" aria-live="polite"></div>
 <form id="chatForm" hidden><input id="chatIn" maxlength="100" autocomplete="off" placeholder="Say something… (Enter to send, Esc to cancel)"></form>
@@ -1923,6 +1925,15 @@ $('mpJoin').addEventListener('click',async()=>{
    Flying and size only change your own wobbler. Moving or kicking someone else is sent on the room's 'mod' topic,
    which the claude.ai room only lets the page's owner and editors send, so a copied number cannot do it. */
 const MOD_NO=778926073;const isMod=()=>playerNo===MOD_NO;
+// Mod login (Render site only): the server checks the secret MOD_KEY, then this browser becomes player #778 926 073
+if(!(window.claude&&typeof window.claude.use==='function')&&location.protocol!=='file:')$('modLoginSet').hidden=false;
+$('modKeyIn').addEventListener('keydown',e=>e.stopPropagation());
+$('modLoginForm').addEventListener('submit',async e=>{e.preventDefault();e.stopPropagation();const k=$('modKeyIn').value;if(!k)return;$('modLoginMsg').textContent='Checking…';
+  try{const r=await fetch('/modlogin',{method:'POST',headers:{'content-type':'text/plain'},body:k}),j=await r.json();
+    if(j.ok){try{localStorage.setItem('wobble-id',MOD_NO);localStorage.setItem('wobble-modkey',k)}catch(_){}playerNo=MOD_NO;updCrowns();$('modKeyIn').value='';
+      $('modLoginMsg').textContent='Mod powers on! You are '+fmtNo(MOD_NO)+'.';sfx('ding');if(net&&net.named.auth)net.named.auth(k)}
+    else $('modLoginMsg').textContent=j.wait?'Too many tries. Wait a minute and try again.':'That key is not right.'}
+  catch(_){$('modLoginMsg').textContent='Could not reach the server. Try again.'}});
 function modTargets(){return players.filter(p=>p!==you&&!p.unused&&!p.out&&p.g.visible!==undefined&&(net?(p.remote&&!p.isBot&&p.nid):true)&&(phase!=='menu'))}
 function fillModTargets(){const sel=$('modTarget'),cur=sel.value;sel.innerHTML='';
   for(const p of modTargets()){const o=document.createElement('option');o.value=net?p.nid:String(p.i);const pr=net&&net.pmap.get(p.nid);
